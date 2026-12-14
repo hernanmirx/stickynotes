@@ -39,6 +39,10 @@ pub struct StickyNote {
     pub attachments: Vec<NoteAttachment>,
     #[serde(default)]
     pub show_checklist: bool,
+    #[serde(default)]
+    pub canvas_data: Option<String>,
+    #[serde(default)]
+    pub show_canvas: bool,
     pub color: String,
     pub is_open: bool,
     pub always_on_top: bool,
@@ -186,6 +190,8 @@ impl AppState {
                 ],
                 attachments: Vec::new(),
                 show_checklist: true,
+                canvas_data: None,
+                show_canvas: false,
                 color: "yellow".to_string(),
                 is_open: true,
                 always_on_top: false,
@@ -323,6 +329,22 @@ fn save_note(note: StickyNote, app: AppHandle, state: State<'_, AppState>) -> Re
 
 #[tauri::command]
 fn create_and_open_note(app: AppHandle, state: State<'_, AppState>) -> Result<StickyNote, String> {
+    create_note_internal(app, state, false)
+}
+
+#[tauri::command]
+fn create_and_open_canvas_note(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<StickyNote, String> {
+    create_note_internal(app, state, true)
+}
+
+fn create_note_internal(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    start_with_canvas: bool,
+) -> Result<StickyNote, String> {
     let palette = ["yellow", "mint", "pink", "sky", "lavender"];
     let count = state.notes.lock().unwrap().len();
     let color = palette[count % palette.len()].to_string();
@@ -330,16 +352,22 @@ fn create_and_open_note(app: AppHandle, state: State<'_, AppState>) -> Result<St
 
     let new_note = StickyNote {
         id: Uuid::new_v4().to_string(),
-        title: String::new(),
+        title: if start_with_canvas {
+            "Lienzo Freeform".to_string()
+        } else {
+            String::new()
+        },
         content: String::new(),
         checklist: Vec::new(),
         attachments: Vec::new(),
         show_checklist: false,
+        canvas_data: None,
+        show_canvas: start_with_canvas,
         color,
         is_open: true,
         always_on_top: false,
-        width: 320.0,
-        height: 340.0,
+        width: if start_with_canvas { 560.0 } else { 320.0 },
+        height: if start_with_canvas { 480.0 } else { 340.0 },
         x: Some(160.0 + offset),
         y: Some(140.0 + offset),
         reminder_at: None,
@@ -992,6 +1020,7 @@ pub fn run() {
             get_note,
             save_note,
             create_and_open_note,
+            create_and_open_canvas_note,
             open_note_window,
             open_all_note_windows,
             close_note_window,

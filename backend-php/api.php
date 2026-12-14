@@ -66,6 +66,22 @@ function ensure_schema_migrations(mysqli $conn): void {
         );
     }
 
+    $resCanvasData = mysqli_query($conn, "SHOW COLUMNS FROM `notes` LIKE 'canvas_data'");
+    if ($resCanvasData && mysqli_num_rows($resCanvasData) === 0) {
+        mysqli_query(
+            $conn,
+            "ALTER TABLE `notes` ADD COLUMN `canvas_data` LONGTEXT DEFAULT NULL AFTER `show_checklist`"
+        );
+    }
+
+    $resShowCanvas = mysqli_query($conn, "SHOW COLUMNS FROM `notes` LIKE 'show_canvas'");
+    if ($resShowCanvas && mysqli_num_rows($resShowCanvas) === 0) {
+        mysqli_query(
+            $conn,
+            "ALTER TABLE `notes` ADD COLUMN `show_canvas` TINYINT(1) NOT NULL DEFAULT 0 AFTER `canvas_data`"
+        );
+    }
+
     $sqlCreateAtt = "
         CREATE TABLE IF NOT EXISTS `attachments` (
           `id` VARCHAR(64) NOT NULL,
@@ -443,6 +459,8 @@ if ($action === 'sync') {
                 'checklist'         => $checklist,
                 'attachments'       => $attachments,
                 'show_checklist'    => ((int)$row['show_checklist']) === 1,
+                'canvas_data'       => isset($row['canvas_data']) ? $row['canvas_data'] : null,
+                'show_canvas'       => ((int)($row['show_canvas'] ?? 0)) === 1,
                 'color'             => (string)$row['color'],
                 'is_open'           => ((int)$row['is_open']) === 1,
                 'always_on_top'     => ((int)$row['always_on_top']) === 1,
@@ -475,6 +493,8 @@ if ($action === 'sync') {
                 'checklist'         => is_array($cn['checklist'] ?? null) ? $cn['checklist'] : [],
                 'attachments'       => is_array($cn['attachments'] ?? null) ? $cn['attachments'] : [],
                 'show_checklist'    => !empty($cn['show_checklist']),
+                'canvas_data'       => isset($cn['canvas_data']) && is_string($cn['canvas_data']) ? $cn['canvas_data'] : null,
+                'show_canvas'       => !empty($cn['show_canvas']),
                 'color'             => (string)($cn['color'] ?? 'yellow'),
                 'is_open'           => !empty($cn['is_open']),
                 'always_on_top'     => !empty($cn['always_on_top']),
@@ -497,6 +517,10 @@ if ($action === 'sync') {
             $checklistEsc   = mysqli_real_escape_string($conn, $checklistStr ?: '[]');
             $attachmentsStr = json_encode($normalized['attachments'], JSON_UNESCAPED_UNICODE);
             $attachmentsEsc = mysqli_real_escape_string($conn, $attachmentsStr ?: '[]');
+            $canvasDataSql  = $normalized['canvas_data'] !== null
+                ? "'" . mysqli_real_escape_string($conn, $normalized['canvas_data']) . "'"
+                : 'NULL';
+            $showCanvasInt  = $normalized['show_canvas'] ? 1 : 0;
             $colorEsc       = mysqli_real_escape_string($conn, $normalized['color']);
 
             $showCheckInt  = $normalized['show_checklist'] ? 1 : 0;
@@ -514,11 +538,11 @@ if ($action === 'sync') {
             $sqlUpsert = "
                 INSERT INTO notes (
                     id, user_id, title, content, checklist_json, attachments_json, show_checklist,
-                    color, is_open, always_on_top, width, height, pos_x, pos_y,
+                    canvas_data, show_canvas, color, is_open, always_on_top, width, height, pos_x, pos_y,
                     reminder_at, reminder_notified, updated_at, deleted
                 ) VALUES (
                     '$idEsc', $userId, '$titleEsc', '$contentEsc', '$checklistEsc', '$attachmentsEsc', $showCheckInt,
-                    '$colorEsc', $isOpenInt, $alwaysTopInt, $widthVal, $heightVal, $posXSql, $posYSql,
+                    $canvasDataSql, $showCanvasInt, '$colorEsc', $isOpenInt, $alwaysTopInt, $widthVal, $heightVal, $posXSql, $posYSql,
                     $reminderAtSql, $remNotifInt, $updatedVal, $deletedInt
                 )
                 ON DUPLICATE KEY UPDATE
@@ -527,6 +551,8 @@ if ($action === 'sync') {
                     checklist_json    = '$checklistEsc',
                     attachments_json  = '$attachmentsEsc',
                     show_checklist    = $showCheckInt,
+                    canvas_data       = $canvasDataSql,
+                    show_canvas       = $showCanvasInt,
                     color             = '$colorEsc',
                     is_open           = $isOpenInt,
                     always_on_top     = $alwaysTopInt,

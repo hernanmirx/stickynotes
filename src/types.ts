@@ -21,6 +21,44 @@ export interface NoteAttachment {
   uploaded: boolean;
 }
 
+export type CanvasTool =
+  | "pan"
+  | "pen"
+  | "pencil"
+  | "marker"
+  | "highlighter"
+  | "dashed"
+  | "eraser";
+
+export type CanvasGridStyle = "dots" | "grid" | "lines" | "blank";
+
+export interface CanvasPoint {
+  x: number;
+  y: number;
+  p?: number;
+}
+
+export interface CanvasStroke {
+  id: string;
+  tool: Exclude<CanvasTool, "pan">;
+  color: string;
+  size: number;
+  opacity: number;
+  points: CanvasPoint[];
+}
+
+export interface CanvasViewport {
+  x: number;
+  y: number;
+  zoom: number;
+  grid: CanvasGridStyle;
+}
+
+export interface FreeformCanvasData {
+  strokes: CanvasStroke[];
+  viewport: CanvasViewport;
+}
+
 export interface StickyNote {
   id: string;
   title: string;
@@ -28,6 +66,8 @@ export interface StickyNote {
   checklist: ChecklistItem[];
   attachments: NoteAttachment[];
   show_checklist: boolean;
+  canvas_data?: string | null;
+  show_canvas?: boolean;
   color: NoteColor;
   is_open: boolean;
   always_on_top: boolean;

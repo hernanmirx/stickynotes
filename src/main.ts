@@ -1,6 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
+import { LogicalSize } from "@tauri-apps/api/dpi";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import {
+  countFreeformStrokes,
+  mountFreeformCanvas,
+  renderFreeformThumbnailSvg,
+  type FreeformController,
+} from "./freeform";
 import type {
   ChecklistItem,
   CloudAccountStatus,
@@ -40,7 +47,71 @@ const ICONS = {
   download: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`,
   refresh: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>`,
   bell: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>`,
+  calendar: `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>`,
+  sliders: `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="21" y2="21"/><line x1="4" x2="20" y1="14" y2="14"/><line x1="4" x2="20" y1="7" y2="7"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="14" r="2"/><circle cx="10" cy="21" r="2"/></svg>`,
+  edit: `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`,
+  chevLeft: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>`,
+  chevRight: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>`,
+  freeform: `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>`,
 };
+
+const WEEKDAYS_SHORT = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+const MONTHS_SHORT = [
+  "Ene", "Feb", "Mar", "Abr", "May", "Jun",
+  "Jul", "Ago", "Sep", "Oct", "Nov", "Dic",
+];
+const MONTHS_FULL = [
+  "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+  "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
+];
+
+interface IosDateOption {
+  key: string;
+  label: string;
+  year: number;
+  month: number;
+  day: number;
+}
+
+function buildIosDateOptions(centerDate?: Date): IosDateOption[] {
+  const list: IosDateOption[] = [];
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  for (let offset = -1; offset <= 365; offset++) {
+    const d = new Date(today);
+    d.setDate(today.getDate() + offset);
+    const y = d.getFullYear();
+    const m = d.getMonth();
+    const day = d.getDate();
+    const key = `${y}-${String(m + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+
+    let label = "";
+    if (offset === 0) label = "Hoy";
+    else if (offset === 1) label = "Mañana";
+    else if (offset === -1) label = "Ayer";
+    else {
+      const wd = WEEKDAYS_SHORT[d.getDay()];
+      const mo = MONTHS_SHORT[m];
+      label = y !== today.getFullYear() ? `${wd} ${day} ${mo} ${y}` : `${wd} ${day} ${mo}`;
+    }
+    list.push({ key, label, year: y, month: m, day });
+  }
+
+  if (centerDate) {
+    const y = centerDate.getFullYear();
+    const m = centerDate.getMonth();
+    const day = centerDate.getDate();
+    const key = `${y}-${String(m + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    if (!list.some((o) => o.key === key)) {
+      const wd = WEEKDAYS_SHORT[centerDate.getDay()];
+      const mo = MONTHS_SHORT[m];
+      list.push({ key, label: `${wd} ${day} ${mo} ${y}`, year: y, month: m, day });
+      list.sort((a, b) => a.key.localeCompare(b.key));
+    }
+  }
+  return list;
+}
 
 const params = new URLSearchParams(window.location.search);
 const noteIdParam = params.get("noteId");
@@ -150,6 +221,35 @@ async function initStickyNoteWindow(noteId: string) {
   let saveTimer: number | null = null;
   let cloudSyncTimer: number | null = null;
   let syncStatusText = "Guardado";
+  let freeformController: FreeformController | null = null;
+
+  // Estado para el selector de Fecha y Hora estilo iOS
+  let draftReminderDate: Date =
+    note.reminder_at && note.reminder_at > 0
+      ? new Date(note.reminder_at * 1000)
+      : new Date(Date.now() + 3600 * 1000);
+  draftReminderDate.setSeconds(0, 0);
+  let reminderPickerTab: "wheel" | "calendar" = "wheel";
+  let reminderManualTimeOpen = false;
+  let reminderCalMonth: Date = new Date(
+    draftReminderDate.getFullYear(),
+    draftReminderDate.getMonth(),
+    1
+  );
+
+  function resetDraftFromNote() {
+    draftReminderDate =
+      note && note.reminder_at && note.reminder_at > 0
+        ? new Date(note.reminder_at * 1000)
+        : new Date(Date.now() + 3600 * 1000);
+    draftReminderDate.setSeconds(0, 0);
+    reminderCalMonth = new Date(
+      draftReminderDate.getFullYear(),
+      draftReminderDate.getMonth(),
+      1
+    );
+    reminderManualTimeOpen = false;
+  }
 
   const currentWin = getCurrentWindow();
 
@@ -301,13 +401,252 @@ async function initStickyNoteWindow(noteId: string) {
     }
   }
 
+  function formatIosDraftSummary(d: Date): string {
+    const wd = WEEKDAYS_SHORT[d.getDay()];
+    const day = d.getDate();
+    const mo = MONTHS_SHORT[d.getMonth()];
+    const y = d.getFullYear();
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mm = String(d.getMinutes()).padStart(2, "0");
+    return `${wd}, ${day} ${mo} ${y} · ${hh}:${mm} hs`;
+  }
+
+  function renderIosReminderModal(hasReminder: boolean): string {
+    const dateOpts = buildIosDateOptions(draftReminderDate);
+    const selYear = draftReminderDate.getFullYear();
+    const selMonth = draftReminderDate.getMonth();
+    const selDay = draftReminderDate.getDate();
+    const selKey = `${selYear}-${String(selMonth + 1).padStart(2, "0")}-${String(
+      selDay
+    ).padStart(2, "0")}`;
+    const selHour = draftReminderDate.getHours();
+    const selMin = draftReminderDate.getMinutes();
+
+    const hoursHtml = Array.from({ length: 24 }, (_, h) => {
+      const label = String(h).padStart(2, "0");
+      return `<div class="ios-wheel-item ${
+        h === selHour ? "selected" : ""
+      }" data-wheel-hour="${h}">${label}</div>`;
+    }).join("");
+
+    const minsHtml = Array.from({ length: 60 }, (_, m) => {
+      const label = String(m).padStart(2, "0");
+      return `<div class="ios-wheel-item ${
+        m === selMin ? "selected" : ""
+      }" data-wheel-min="${m}">${label}</div>`;
+    }).join("");
+
+    const datesHtml = dateOpts
+      .map(
+        (opt) => `
+        <div class="ios-wheel-item ios-wheel-date-item ${
+          opt.key === selKey ? "selected" : ""
+        }" data-wheel-date="${opt.key}">
+          ${escapeHtml(opt.label)}
+        </div>
+      `
+      )
+      .join("");
+
+    // Calendario mensual
+    const calY = reminderCalMonth.getFullYear();
+    const calM = reminderCalMonth.getMonth();
+    const firstDow = new Date(calY, calM, 1).getDay();
+    const daysInMonth = new Date(calY, calM + 1, 0).getDate();
+    const calCells: string[] = [];
+    for (let i = 0; i < firstDow; i++) {
+      calCells.push(`<div class="ios-cal-cell empty"></div>`);
+    }
+    for (let d = 1; d <= daysInMonth; d++) {
+      const key = `${calY}-${String(calM + 1).padStart(2, "0")}-${String(
+        d
+      ).padStart(2, "0")}`;
+      const isSel = key === selKey;
+      calCells.push(`
+        <button class="ios-cal-cell ${
+          isSel ? "selected" : ""
+        }" data-cal-day="${d}">
+          <span>${d}</span>
+        </button>
+      `);
+    }
+
+    return `
+      <div class="ios-reminder-backdrop" id="ios-reminder-backdrop">
+        <div class="ios-reminder-sheet">
+          <div class="ios-sheet-grabber"></div>
+
+          <div class="ios-sheet-header">
+            <button class="ios-nav-btn cancel" id="btn-ios-cancel">Cancelar</button>
+            <div class="ios-header-center">
+              <div class="ios-header-title">Fecha y Hora</div>
+              <div class="ios-header-subtitle" id="ios-live-summary">${formatIosDraftSummary(
+                draftReminderDate
+              )}</div>
+            </div>
+            <button class="ios-nav-btn save" id="btn-ios-save">Guardar</button>
+          </div>
+
+          <div class="ios-controls-bar">
+            <div class="ios-segmented">
+              <button class="ios-seg-btn ${
+                reminderPickerTab === "wheel" ? "active" : ""
+              }" id="tab-ios-wheel">
+                ${ICONS.sliders}
+                <span>Ruleta iOS</span>
+              </button>
+              <button class="ios-seg-btn ${
+                reminderPickerTab === "calendar" ? "active" : ""
+              }" id="tab-ios-calendar">
+                ${ICONS.calendar}
+                <span>Calendario</span>
+              </button>
+            </div>
+
+            <button class="ios-manual-toggle ${
+              reminderManualTimeOpen ? "active" : ""
+            }" id="btn-ios-manual-toggle" title="Escribir hora con el teclado">
+              ${ICONS.edit}
+              <span>${reminderManualTimeOpen ? "Ocultar" : "Escribir hora"}</span>
+            </button>
+          </div>
+
+          ${
+            reminderManualTimeOpen
+              ? `
+            <div class="ios-manual-card">
+              <span class="ios-manual-label">Hora exacta (24 hs):</span>
+              <div class="ios-manual-inputs">
+                <input
+                  type="number"
+                  min="0"
+                  max="23"
+                  id="ios-manual-hour"
+                  class="ios-time-box"
+                  value="${String(selHour).padStart(2, "0")}"
+                />
+                <span class="ios-time-colon">:</span>
+                <input
+                  type="number"
+                  min="0"
+                  max="59"
+                  id="ios-manual-min"
+                  class="ios-time-box"
+                  value="${String(selMin).padStart(2, "0")}"
+                />
+                <button class="ios-manual-apply" id="btn-ios-apply-manual">OK</button>
+              </div>
+            </div>
+          `
+              : ""
+          }
+
+          ${
+            reminderPickerTab === "wheel"
+              ? `
+            <div class="ios-wheel-card">
+              <div class="ios-wheel-highlight"></div>
+              <div class="ios-wheel-columns">
+                <div class="ios-wheel-col date-col" id="wheel-col-date">
+                  <div class="ios-wheel-pad"></div>
+                  ${datesHtml}
+                  <div class="ios-wheel-pad"></div>
+                </div>
+                <div class="ios-wheel-col time-col" id="wheel-col-hour">
+                  <div class="ios-wheel-pad"></div>
+                  ${hoursHtml}
+                  <div class="ios-wheel-pad"></div>
+                </div>
+                <div class="ios-wheel-divider">:</div>
+                <div class="ios-wheel-col time-col" id="wheel-col-min">
+                  <div class="ios-wheel-pad"></div>
+                  ${minsHtml}
+                  <div class="ios-wheel-pad"></div>
+                </div>
+              </div>
+            </div>
+          `
+              : `
+            <div class="ios-calendar-card">
+              <div class="ios-cal-header">
+                <span class="ios-cal-title">${MONTHS_FULL[calM]} ${calY}</span>
+                <div class="ios-cal-nav">
+                  <button class="ios-cal-nav-btn" id="btn-cal-prev">${ICONS.chevLeft}</button>
+                  <button class="ios-cal-nav-btn" id="btn-cal-next">${ICONS.chevRight}</button>
+                </div>
+              </div>
+              <div class="ios-cal-weekdays">
+                <span>D</span><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span>
+              </div>
+              <div class="ios-cal-grid">
+                ${calCells.join("")}
+              </div>
+              <div class="ios-cal-time-row">
+                <span>Hora del recordatorio</span>
+                <div class="ios-cal-time-inputs">
+                  <input
+                    type="number"
+                    min="0"
+                    max="23"
+                    id="cal-input-hour"
+                    class="ios-time-box compact"
+                    value="${String(selHour).padStart(2, "0")}"
+                  />
+                  <span class="ios-time-colon">:</span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="59"
+                    id="cal-input-min"
+                    class="ios-time-box compact"
+                    value="${String(selMin).padStart(2, "0")}"
+                  />
+                </div>
+              </div>
+            </div>
+          `
+          }
+
+          <div class="ios-presets-section">
+            <div class="ios-presets-title">ATAJOS RÁPIDOS</div>
+            <div class="ios-presets-row">
+              <button class="ios-preset-chip" data-ios-preset="15m">+15 min</button>
+              <button class="ios-preset-chip" data-ios-preset="1h">+1 hora</button>
+              <button class="ios-preset-chip" data-ios-preset="3h">+3 horas</button>
+              <button class="ios-preset-chip" data-ios-preset="tonight">Hoy 20:00</button>
+              <button class="ios-preset-chip" data-ios-preset="tomorrow9">Mañana 09:00</button>
+            </div>
+          </div>
+
+          <div class="ios-sheet-footer">
+            ${
+              hasReminder
+                ? `<button class="ios-btn-clear" id="btn-clear-reminder">${ICONS.trash}<span>Quitar</span></button>`
+                : ""
+            }
+            <button class="ios-btn-confirm" id="btn-save-reminder">
+              ${ICONS.bell}
+              <span>Establecer recordatorio</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   function renderNote() {
     if (!note) return;
+    if (freeformController) {
+      freeformController.destroy();
+      freeformController = null;
+    }
     const totalChecks = note.checklist.length;
     const doneChecks = note.checklist.filter((c) => c.checked).length;
     const pct = totalChecks > 0 ? Math.round((doneChecks / totalChecks) * 100) : 0;
     const attachments = note.attachments || [];
     const hasReminder = Boolean(note.reminder_at && note.reminder_at > 0);
+    const strokeCount = countFreeformStrokes(note.canvas_data);
+    const isCanvasMode = Boolean(note.show_canvas);
     const isDueOrTriggered =
       isAlarmRinging ||
       Boolean(
@@ -317,11 +656,15 @@ async function initStickyNoteWindow(noteId: string) {
       );
 
     appEl.innerHTML = `
-      <div class="note-window theme-${note.color} ${isDueOrTriggered ? "alarm-ringing" : ""}" id="note-dropzone">
+      <div class="note-window theme-${note.color} ${isDueOrTriggered ? "alarm-ringing" : ""} ${isCanvasMode ? "canvas-mode-active" : ""}" id="note-dropzone">
         <div class="note-topbar" data-tauri-drag-region>
           <div class="topbar-left">
             <button class="icon-btn" id="btn-new-note" title="Nueva nota">${ICONS.plus}</button>
-            <button class="icon-btn ${note.show_checklist ? "active" : ""}" id="btn-toggle-check" title="Lista de tareas">${ICONS.checkSquare}</button>
+            <button class="icon-btn freeform-toggle-btn ${isCanvasMode ? "active" : strokeCount > 0 ? "has-ink" : ""}" id="btn-toggle-canvas" title="Modo Lienzo Infinito (Freeform)">
+              ${ICONS.freeform}
+              ${strokeCount > 0 && !isCanvasMode ? `<span class="ink-dot"></span>` : ""}
+            </button>
+            <button class="icon-btn ${note.show_checklist && !isCanvasMode ? "active" : ""}" id="btn-toggle-check" title="Lista de tareas">${ICONS.checkSquare}</button>
             <button class="icon-btn ${attachments.length > 0 ? "active" : ""}" id="btn-attach" title="Adjuntar archivo">${ICONS.paperclip}</button>
             <button class="icon-btn ${hasReminder || showReminderBar ? "active" : ""}" id="btn-reminder" title="${
               hasReminder
@@ -365,35 +708,7 @@ async function initStickyNoteWindow(noteId: string) {
             : ""
         }
 
-        ${
-          showReminderBar
-            ? `
-          <div class="reminder-config-bar">
-            <div class="reminder-config-row">
-              <span class="reminder-label">Recordatorio</span>
-              <input
-                type="datetime-local"
-                id="input-reminder-dt"
-                class="reminder-datetime-input"
-                value="${unixToDatetimeLocal(note.reminder_at)}"
-              />
-            </div>
-            <div class="reminder-quick-row">
-              <button class="btn-chip" data-quick-mins="15">+15 min</button>
-              <button class="btn-chip" data-quick-mins="60">+1 h</button>
-              <button class="btn-chip" data-quick-mins="1440">Mañana</button>
-              <div style="flex:1"></div>
-              ${
-                hasReminder
-                  ? `<button class="btn-chip danger" id="btn-clear-reminder">Quitar</button>`
-                  : ""
-              }
-              <button class="btn-small" id="btn-save-reminder">Guardar</button>
-            </div>
-          </div>
-        `
-            : ""
-        }
+        ${showReminderBar ? renderIosReminderModal(hasReminder) : ""}
 
         ${
           isDueOrTriggered && note.reminder_at
@@ -409,25 +724,38 @@ async function initStickyNoteWindow(noteId: string) {
             </div>
           </div>
         `
-            : hasReminder && !showReminderBar
+            : hasReminder
             ? `
-          <div class="reminder-badge-strip" id="strip-edit-reminder" title="Cambiar recordatorio">
+          <div class="reminder-badge-strip" id="strip-edit-reminder" title="Cambiar fecha y hora del recordatorio">
             <span class="strip-left">${ICONS.bell} <span>${formatReminderDate(note.reminder_at!)}</span></span>
-            <span class="strip-edit">Editar</span>
+            <span class="strip-edit">Cambiar hora  ›</span>
           </div>
         `
             : ""
         }
 
-        <div class="note-body">
-          <input
-            type="text"
-            id="note-title"
-            class="note-title-input"
-            placeholder="Título..."
-            value="${escapeHtml(note.title)}"
-          />
+        <div class="note-body ${isCanvasMode ? "note-body-canvas" : ""}">
+          <div class="note-title-row">
+            <input
+              type="text"
+              id="note-title"
+              class="note-title-input"
+              placeholder="${isCanvasMode ? "Título del lienzo..." : "Título..."}"
+              value="${escapeHtml(note.title)}"
+            />
+            <div class="mode-switch-pill">
+              <button class="mode-pill-btn ${!isCanvasMode ? "active" : ""}" id="btn-mode-text" title="Modo texto y tareas">Texto</button>
+              <button class="mode-pill-btn ${isCanvasMode ? "active" : ""}" id="btn-mode-freeform" title="Lienzo infinito Freeform">
+                ${ICONS.freeform}
+                <span>Freeform</span>
+              </button>
+            </div>
+          </div>
 
+          ${
+            isCanvasMode
+              ? `<div class="freeform-host" id="freeform-host"></div>`
+              : `
           <textarea
             id="note-content"
             class="note-textarea"
@@ -481,6 +809,8 @@ async function initStickyNoteWindow(noteId: string) {
             </div>
           `
               : ""
+          }
+          `
           }
 
           ${
@@ -557,6 +887,8 @@ async function initStickyNoteWindow(noteId: string) {
         <div class="note-footer" data-tauri-drag-region>
           <span id="footer-status">${syncStatusText}</span>
           <span>${
+            isCanvasMode ? "Lienzo infinito · " : strokeCount > 0 ? `${strokeCount} trazos · ` : ""
+          }${
             hasReminder ? `${formatReminderDate(note.reminder_at!)} · ` : ""
           }${
             attachments.length > 0 ? `${attachments.length} adj. · ` : ""
@@ -566,6 +898,21 @@ async function initStickyNoteWindow(noteId: string) {
     `;
 
     bindNoteEvents();
+    if (isCanvasMode) {
+      const host = document.getElementById("freeform-host");
+      if (host) {
+        freeformController = mountFreeformCanvas({
+          container: host,
+          initialData: note.canvas_data,
+          isDarkTheme: note.color === "dark",
+          onSave: (serialized) => {
+            if (!note) return;
+            note.canvas_data = serialized;
+            scheduleSave();
+          },
+        });
+      }
+    }
     hydrateImageThumbnails();
   }
 
@@ -583,9 +930,44 @@ async function initStickyNoteWindow(noteId: string) {
       await invoke("create_and_open_note");
     });
 
+    const toggleCanvasMode = async (forceVal?: boolean) => {
+      if (!note) return;
+      const nextVal = typeof forceVal === "boolean" ? forceVal : !note.show_canvas;
+      note.show_canvas = nextVal;
+      // Si se abre el lienzo y la ventana es muy estrecha, expandirla suavemente para dibujar cómodo
+      if (nextVal && (note.width < 460 || note.height < 420)) {
+        try {
+          const newW = Math.max(note.width, 520);
+          const newH = Math.max(note.height, 460);
+          note.width = newW;
+          note.height = newH;
+          await currentWin.setSize(new LogicalSize(newW, newH));
+        } catch {
+          // Ignorar si el gestor de ventanas no permite redimensionar programáticamente
+        }
+      }
+      scheduleSave();
+      renderNote();
+    };
+
+    document.getElementById("btn-toggle-canvas")?.addEventListener("click", () => {
+      toggleCanvasMode();
+    });
+    document.getElementById("btn-mode-text")?.addEventListener("click", () => {
+      if (note?.show_canvas) toggleCanvasMode(false);
+    });
+    document.getElementById("btn-mode-freeform")?.addEventListener("click", () => {
+      if (!note?.show_canvas) toggleCanvasMode(true);
+    });
+
     document.getElementById("btn-toggle-check")?.addEventListener("click", () => {
       if (!note) return;
-      note.show_checklist = !note.show_checklist;
+      if (note.show_canvas) {
+        note.show_canvas = false;
+        note.show_checklist = true;
+      } else {
+        note.show_checklist = !note.show_checklist;
+      }
       scheduleSave();
       renderNote();
     });
@@ -605,44 +987,269 @@ async function initStickyNoteWindow(noteId: string) {
 
     document.getElementById("btn-reminder")?.addEventListener("click", () => {
       showReminderBar = !showReminderBar;
+      if (showReminderBar) {
+        resetDraftFromNote();
+      }
       showPalette = false;
       renderNote();
     });
 
     document.getElementById("strip-edit-reminder")?.addEventListener("click", () => {
+      resetDraftFromNote();
       showReminderBar = true;
       renderNote();
     });
 
-    document.querySelectorAll("[data-quick-mins]").forEach((el) => {
-      el.addEventListener("click", () => {
-        const mins = Number((el as HTMLElement).dataset.quickMins);
-        const targetTs = Math.floor(Date.now() / 1000) + mins * 60;
-        const dtInput = document.getElementById("input-reminder-dt") as HTMLInputElement | null;
-        if (dtInput) {
-          dtInput.value = unixToDatetimeLocal(targetTs);
+    // Eventos del selector Fecha y Hora estilo iOS
+    if (showReminderBar) {
+      const ITEM_H = 34;
+
+      const updateLiveSummaryDom = () => {
+        const sumEl = document.getElementById("ios-live-summary");
+        if (sumEl) {
+          sumEl.textContent = formatIosDraftSummary(draftReminderDate);
+        }
+        const mh = document.getElementById("ios-manual-hour") as HTMLInputElement | null;
+        const mm = document.getElementById("ios-manual-min") as HTMLInputElement | null;
+        if (mh && document.activeElement !== mh) {
+          mh.value = String(draftReminderDate.getHours()).padStart(2, "0");
+        }
+        if (mm && document.activeElement !== mm) {
+          mm.value = String(draftReminderDate.getMinutes()).padStart(2, "0");
+        }
+      };
+
+      const syncWheelScrollPositions = (smooth = false) => {
+        const cols = ["wheel-col-date", "wheel-col-hour", "wheel-col-min"];
+        cols.forEach((colId) => {
+          const col = document.getElementById(colId);
+          if (!col) return;
+          const items = Array.from(col.querySelectorAll(".ios-wheel-item"));
+          const selIdx = items.findIndex((el) => el.classList.contains("selected"));
+          if (selIdx >= 0) {
+            col.scrollTo({
+              top: selIdx * ITEM_H,
+              behavior: smooth ? "smooth" : "auto",
+            });
+          }
+        });
+      };
+
+      // Posicionar tambores inicialmente en el elemento seleccionado
+      requestAnimationFrame(() => syncWheelScrollPositions(false));
+
+      const attachWheelColumn = (
+        colId: string,
+        onIndexChanged: (el: HTMLElement, idx: number) => void
+      ) => {
+        const col = document.getElementById(colId);
+        if (!col) return;
+        const items = Array.from(
+          col.querySelectorAll(".ios-wheel-item")
+        ) as HTMLElement[];
+
+        let scrollDebounce: number | null = null;
+        col.addEventListener("scroll", () => {
+          if (scrollDebounce) window.clearTimeout(scrollDebounce);
+          scrollDebounce = window.setTimeout(() => {
+            const idx = Math.max(
+              0,
+              Math.min(items.length - 1, Math.round(col.scrollTop / ITEM_H))
+            );
+            items.forEach((it, i) => it.classList.toggle("selected", i === idx));
+            if (items[idx]) {
+              onIndexChanged(items[idx], idx);
+              updateLiveSummaryDom();
+            }
+          }, 65);
+        });
+
+        items.forEach((item, idx) => {
+          item.addEventListener("click", () => {
+            items.forEach((it, i) => it.classList.toggle("selected", i === idx));
+            col.scrollTo({ top: idx * ITEM_H, behavior: "smooth" });
+            onIndexChanged(item, idx);
+            updateLiveSummaryDom();
+          });
+        });
+      };
+
+      attachWheelColumn("wheel-col-date", (el) => {
+        const key = el.dataset.wheelDate;
+        if (!key) return;
+        const [y, m, d] = key.split("-").map(Number);
+        draftReminderDate.setFullYear(y, m - 1, d);
+        reminderCalMonth = new Date(y, m - 1, 1);
+      });
+
+      attachWheelColumn("wheel-col-hour", (el) => {
+        const h = Number(el.dataset.wheelHour ?? 0);
+        draftReminderDate.setHours(h);
+      });
+
+      attachWheelColumn("wheel-col-min", (el) => {
+        const m = Number(el.dataset.wheelMin ?? 0);
+        draftReminderDate.setMinutes(m);
+      });
+
+      document.getElementById("ios-reminder-backdrop")?.addEventListener("click", (e) => {
+        if ((e.target as HTMLElement).id === "ios-reminder-backdrop") {
+          showReminderBar = false;
+          renderNote();
         }
       });
-    });
 
-    document.getElementById("btn-save-reminder")?.addEventListener("click", async () => {
-      if (!note) return;
-      const dtInput = document.getElementById("input-reminder-dt") as HTMLInputElement | null;
-      if (!dtInput || !dtInput.value) return;
-      const parsedMs = new Date(dtInput.value).getTime();
-      if (Number.isNaN(parsedMs)) return;
-
-      const reminderTs = Math.floor(parsedMs / 1000);
-      note = await invoke<StickyNote>("update_note_reminder", {
-        id: note.id,
-        reminderAt: reminderTs,
+      document.getElementById("btn-ios-cancel")?.addEventListener("click", () => {
+        showReminderBar = false;
+        renderNote();
       });
-      showReminderBar = false;
-      isAlarmRinging = false;
-      syncStatusText = `Recordatorio: ${formatReminderDate(reminderTs)}`;
-      triggerAutoCloudSync();
-      renderNote();
-    });
+
+      document.getElementById("tab-ios-wheel")?.addEventListener("click", () => {
+        reminderPickerTab = "wheel";
+        renderNote();
+      });
+
+      document.getElementById("tab-ios-calendar")?.addEventListener("click", () => {
+        reminderPickerTab = "calendar";
+        renderNote();
+      });
+
+      document.getElementById("btn-ios-manual-toggle")?.addEventListener("click", () => {
+        reminderManualTimeOpen = !reminderManualTimeOpen;
+        renderNote();
+        if (reminderManualTimeOpen) {
+          const mh = document.getElementById("ios-manual-hour") as HTMLInputElement | null;
+          mh?.focus();
+          mh?.select();
+        }
+      });
+
+      const readManualInputsIfPresent = () => {
+        const mh = document.getElementById("ios-manual-hour") as HTMLInputElement | null;
+        const mm = document.getElementById("ios-manual-min") as HTMLInputElement | null;
+        if (mh && mm) {
+          const h = Math.max(0, Math.min(23, parseInt(mh.value || "0", 10) || 0));
+          const m = Math.max(0, Math.min(59, parseInt(mm.value || "0", 10) || 0));
+          draftReminderDate.setHours(h, m, 0, 0);
+        }
+        const ch = document.getElementById("cal-input-hour") as HTMLInputElement | null;
+        const cm = document.getElementById("cal-input-min") as HTMLInputElement | null;
+        if (ch && cm) {
+          const h = Math.max(0, Math.min(23, parseInt(ch.value || "0", 10) || 0));
+          const m = Math.max(0, Math.min(59, parseInt(cm.value || "0", 10) || 0));
+          draftReminderDate.setHours(h, m, 0, 0);
+        }
+      };
+
+      document.getElementById("btn-ios-apply-manual")?.addEventListener("click", () => {
+        readManualInputsIfPresent();
+        reminderManualTimeOpen = false;
+        renderNote();
+      });
+
+      ["ios-manual-hour", "ios-manual-min", "cal-input-hour", "cal-input-min"].forEach(
+        (id) => {
+          const inp = document.getElementById(id) as HTMLInputElement | null;
+          inp?.addEventListener("input", () => {
+            readManualInputsIfPresent();
+            updateLiveSummaryDom();
+          });
+          inp?.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              readManualInputsIfPresent();
+              reminderManualTimeOpen = false;
+              renderNote();
+            }
+          });
+        }
+      );
+
+      document.getElementById("btn-cal-prev")?.addEventListener("click", () => {
+        reminderCalMonth = new Date(
+          reminderCalMonth.getFullYear(),
+          reminderCalMonth.getMonth() - 1,
+          1
+        );
+        renderNote();
+      });
+
+      document.getElementById("btn-cal-next")?.addEventListener("click", () => {
+        reminderCalMonth = new Date(
+          reminderCalMonth.getFullYear(),
+          reminderCalMonth.getMonth() + 1,
+          1
+        );
+        renderNote();
+      });
+
+      document.querySelectorAll("[data-cal-day]").forEach((el) => {
+        el.addEventListener("click", () => {
+          const day = Number((el as HTMLElement).dataset.calDay);
+          draftReminderDate.setFullYear(
+            reminderCalMonth.getFullYear(),
+            reminderCalMonth.getMonth(),
+            day
+          );
+          renderNote();
+        });
+      });
+
+      document.querySelectorAll("[data-ios-preset]").forEach((el) => {
+        el.addEventListener("click", () => {
+          const preset = (el as HTMLElement).dataset.iosPreset;
+          const now = new Date();
+          const target = new Date(now);
+          target.setSeconds(0, 0);
+
+          if (preset === "15m") {
+            target.setMinutes(target.getMinutes() + 15);
+          } else if (preset === "1h") {
+            target.setHours(target.getHours() + 1);
+          } else if (preset === "3h") {
+            target.setHours(target.getHours() + 3);
+          } else if (preset === "tonight") {
+            target.setHours(20, 0, 0, 0);
+            if (target.getTime() <= now.getTime()) {
+              target.setDate(target.getDate() + 1);
+            }
+          } else if (preset === "tomorrow9") {
+            target.setDate(target.getDate() + 1);
+            target.setHours(9, 0, 0, 0);
+          }
+
+          draftReminderDate = target;
+          reminderCalMonth = new Date(
+            target.getFullYear(),
+            target.getMonth(),
+            1
+          );
+          renderNote();
+        });
+      });
+
+      const persistSelectedReminder = async () => {
+        if (!note) return;
+        readManualInputsIfPresent();
+        const reminderTs = Math.floor(draftReminderDate.getTime() / 1000);
+        note = await invoke<StickyNote>("update_note_reminder", {
+          id: note.id,
+          reminderAt: reminderTs,
+        });
+        showReminderBar = false;
+        isAlarmRinging = false;
+        syncStatusText = `Recordatorio: ${formatReminderDate(reminderTs)}`;
+        triggerAutoCloudSync();
+        renderNote();
+      };
+
+      document
+        .getElementById("btn-save-reminder")
+        ?.addEventListener("click", persistSelectedReminder);
+      document
+        .getElementById("btn-ios-save")
+        ?.addEventListener("click", persistSelectedReminder);
+    }
 
     document.getElementById("btn-clear-reminder")?.addEventListener("click", async () => {
       if (!note) return;
@@ -993,6 +1600,10 @@ async function initManagerWindow() {
             <button class="btn-ghost icon-only" id="btn-toggle-settings" title="Configuración y sincronización">
               ${ICONS.settings}
             </button>
+            <button class="btn-ghost freeform-accent-btn" id="mgr-new-canvas" title="Crear nuevo lienzo infinito Freeform">
+              ${ICONS.freeform}
+              <span>Nuevo lienzo</span>
+            </button>
             <button class="btn-primary" id="mgr-new-note">
               ${ICONS.plus}
               <span>Nueva nota</span>
@@ -1029,16 +1640,25 @@ async function initManagerWindow() {
                       const total = n.checklist.length;
                       const attCount = (n.attachments || []).length;
                       const hasReminder = Boolean(n.reminder_at && n.reminder_at > 0);
+                      const strokeCount = countFreeformStrokes(n.canvas_data);
+                      const thumbSvg = strokeCount > 0 ? renderFreeformThumbnailSvg(n.canvas_data) : "";
                       return `
                       <div class="note-card theme-${n.color}" data-card-open-id="${n.id}">
                         <div class="note-card-top">
                           <div class="note-card-header">
-                            <div class="note-card-title">${escapeHtml(n.title || "Sin título")}</div>
-                            ${
-                              n.is_open
-                                ? `<span class="badge-status">Abierta</span>`
-                                : ""
-                            }
+                            <div class="note-card-title">${escapeHtml(n.title || (strokeCount > 0 ? "Lienzo Freeform" : "Sin título"))}</div>
+                            <div class="note-card-badges">
+                              ${
+                                strokeCount > 0 || n.show_canvas
+                                  ? `<span class="badge-freeform" title="Contiene lienzo Freeform">${ICONS.freeform} Freeform</span>`
+                                  : ""
+                              }
+                              ${
+                                n.is_open
+                                  ? `<span class="badge-status">Abierta</span>`
+                                  : ""
+                              }
+                            </div>
                           </div>
 
                           ${
@@ -1052,19 +1672,37 @@ async function initManagerWindow() {
                               : ""
                           }
 
-                          <div class="note-card-preview">${escapeHtml(
-                            n.content ||
-                              (total > 0
-                                ? `${done} de ${total} tareas completadas`
-                                : attCount > 0
-                                ? `${attCount} archivo(s) adjunto(s)`
-                                : "Nota vacía")
-                          )}</div>
+                          ${
+                            thumbSvg
+                              ? `<div class="note-card-freeform-thumb">${thumbSvg}</div>`
+                              : ""
+                          }
+
+                          ${
+                            !thumbSvg || n.content
+                              ? `<div class="note-card-preview">${escapeHtml(
+                                  n.content ||
+                                    (total > 0
+                                      ? `${done} de ${total} tareas completadas`
+                                      : attCount > 0
+                                      ? `${attCount} archivo(s) adjunto(s)`
+                                      : strokeCount > 0
+                                      ? `${strokeCount} trazo(s) en lienzo infinito`
+                                      : "Nota vacía")
+                                )}</div>`
+                              : ""
+                          }
                         </div>
 
                         <div class="note-card-footer">
                           <div class="note-card-meta">
-                            ${total > 0 ? `<span>${done}/${total} tareas</span>` : `<span>Nota</span>`}
+                            ${
+                              strokeCount > 0
+                                ? `<span>${strokeCount} trazos</span>`
+                                : total > 0
+                                ? `<span>${done}/${total} tareas</span>`
+                                : `<span>Nota</span>`
+                            }
                             ${attCount > 0 ? `<span>· ${attCount} adj.</span>` : ""}
                           </div>
                           <div class="note-card-actions">
@@ -1223,6 +1861,11 @@ async function initManagerWindow() {
   function bindManagerEvents() {
     document.getElementById("mgr-new-note")?.addEventListener("click", async () => {
       await invoke("create_and_open_note");
+      await refreshData();
+    });
+
+    document.getElementById("mgr-new-canvas")?.addEventListener("click", async () => {
+      await invoke("create_and_open_canvas_note");
       await refreshData();
     });
 

@@ -21,6 +21,8 @@ CREATE TABLE IF NOT EXISTS `notes` (
   `checklist_json` MEDIUMTEXT NOT NULL,
   `attachments_json` MEDIUMTEXT DEFAULT NULL,
   `show_checklist` TINYINT(1) NOT NULL DEFAULT 0,
+  `canvas_data` LONGTEXT DEFAULT NULL,
+  `show_canvas` TINYINT(1) NOT NULL DEFAULT 0,
   `color` VARCHAR(32) NOT NULL DEFAULT 'yellow',
   `is_open` TINYINT(1) NOT NULL DEFAULT 1,
   `always_on_top` TINYINT(1) NOT NULL DEFAULT 0,

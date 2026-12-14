@@ -1195,3 +1195,1076 @@ body,
   padding: 9px 12px;
   border-radius: 8px;
 }
+
+/* =====================================================
+   SELECTOR DE RECORDATORIO ESTILO iOS (RULETA + CALENDARIO)
+   ===================================================== */
+.ios-reminder-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(12, 13, 16, 0.46);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  z-index: 180;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  animation: iosFadeIn 0.16s ease-out;
+}
+
+@keyframes iosFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes iosSlideUp {
+  from { transform: translateY(24px); opacity: 0.85; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.ios-reminder-sheet {
+  background: var(--bg-note);
+  color: var(--text-main);
+  border-top: 1px solid var(--border-col);
+  border-radius: 20px 20px 0 0;
+  padding: 8px 12px 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  box-shadow: 0 -10px 32px rgba(0, 0, 0, 0.28);
+  animation: iosSlideUp 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  max-height: 92vh;
+  overflow-y: auto;
+}
+
+.ios-sheet-grabber {
+  width: 34px;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--border-col);
+  margin: 0 auto 1px;
+}
+
+.ios-sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--border-col);
+}
+
+.ios-nav-btn {
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  font-size: 0.79rem;
+  cursor: pointer;
+  padding: 3px 4px;
+  border-radius: 6px;
+  transition: opacity var(--transition-fast);
+}
+
+.ios-nav-btn:hover {
+  opacity: 0.78;
+}
+
+.ios-nav-btn.cancel {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.ios-nav-btn.save {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.ios-header-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.ios-header-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-main);
+  letter-spacing: -0.01em;
+}
+
+.ios-header-subtitle {
+  font-size: 0.71rem;
+  font-weight: 600;
+  color: var(--accent);
+  margin-top: 1px;
+}
+
+.ios-controls-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+}
+
+.ios-segmented {
+  flex: 1;
+  display: flex;
+  background: var(--bg-header);
+  padding: 2.5px;
+  border-radius: 9px;
+  border: 1px solid var(--border-col);
+}
+
+.ios-seg-btn {
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.73rem;
+  font-weight: 500;
+  padding: 4.5px 6px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.ios-seg-btn.active {
+  background: var(--bg-card);
+  color: var(--text-main);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.ios-manual-toggle {
+  border: 1px solid var(--border-col);
+  background: var(--bg-card);
+  color: var(--accent);
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 5px 8px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.ios-manual-toggle.active,
+.ios-manual-toggle:hover {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+.ios-manual-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 11px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-col);
+}
+
+.ios-manual-label {
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.ios-manual-inputs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ios-time-box {
+  width: 44px;
+  height: 30px;
+  border-radius: 7px;
+  border: 1.5px solid var(--accent);
+  background: var(--bg-header);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-align: center;
+  outline: none;
+  user-select: text;
+}
+
+.ios-time-box.compact {
+  width: 40px;
+  height: 27px;
+  font-size: 0.84rem;
+}
+
+.ios-time-colon {
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--text-main);
+}
+
+.ios-manual-apply {
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  font-family: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+/* Ruleta Giratoria / Drum Picker estilo iOS */
+.ios-wheel-card {
+  position: relative;
+  height: 170px;
+  border-radius: 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-col);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+}
+
+.ios-wheel-highlight {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 68px;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  border: 1px solid var(--border-col);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.ios-wheel-columns {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 170px;
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+}
+
+.ios-wheel-col {
+  height: 170px;
+  overflow-y: scroll;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+}
+
+.ios-wheel-col::-webkit-scrollbar {
+  display: none;
+}
+
+.ios-wheel-col.date-col {
+  flex: 1.5;
+}
+
+.ios-wheel-col.time-col {
+  width: 54px;
+}
+
+.ios-wheel-pad {
+  height: 68px;
+  flex-shrink: 0;
+}
+
+.ios-wheel-item {
+  height: 34px;
+  scroll-snap-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  opacity: 0.45;
+  cursor: pointer;
+  transition: transform 0.12s ease, opacity 0.12s ease, color 0.12s ease;
+  user-select: none;
+}
+
+.ios-wheel-date-item {
+  justify-content: flex-start;
+  padding-left: 12px;
+  font-size: 0.82rem;
+}
+
+.ios-wheel-item:hover {
+  opacity: 0.78;
+}
+
+.ios-wheel-item.selected {
+  color: var(--text-main);
+  font-weight: 700;
+  font-size: 0.94rem;
+  opacity: 1;
+  transform: scale(1.03);
+}
+
+.ios-wheel-date-item.selected {
+  font-size: 0.87rem;
+}
+
+.ios-wheel-divider {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-main);
+  padding: 0 2px;
+  pointer-events: none;
+}
+
+/* Vista de Calendario Mensual Estilo iOS */
+.ios-calendar-card {
+  border-radius: 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-col);
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ios-cal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ios-cal-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.ios-cal-nav {
+  display: flex;
+  gap: 4px;
+}
+
+.ios-cal-nav-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 1px solid var(--border-col);
+  background: var(--bg-header);
+  color: var(--text-main);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ios-cal-nav-btn:hover {
+  background: var(--accent-soft);
+}
+
+.ios-cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.ios-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.ios-cal-cell {
+  height: 26px;
+  border: none;
+  background: transparent;
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 500;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.ios-cal-cell.empty {
+  cursor: default;
+}
+
+.ios-cal-cell:not(.empty):hover {
+  background: var(--bg-hover);
+}
+
+.ios-cal-cell.selected {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+}
+
+.ios-cal-time-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 6px;
+  border-top: 1px solid var(--border-col);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.ios-cal-time-inputs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Atajos Rápidos */
+.ios-presets-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ios-presets-title {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+}
+
+.ios-presets-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.ios-preset-chip {
+  border: 1px solid var(--border-col);
+  background: var(--bg-card);
+  color: var(--text-main);
+  padding: 4px 9px;
+  border-radius: var(--radius-pill);
+  font-family: inherit;
+  font-size: 0.71rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.ios-preset-chip:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+/* Pie de Modal iOS */
+.ios-sheet-footer {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-top: 2px;
+}
+
+.ios-btn-clear {
+  border: 1px solid rgba(220, 38, 38, 0.28);
+  background: rgba(220, 38, 38, 0.08);
+  color: #DC2626;
+  padding: 8px 11px;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 0.76rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.ios-btn-clear:hover {
+  background: rgba(220, 38, 38, 0.15);
+}
+
+.ios-btn-confirm {
+  flex: 1;
+  border: none;
+  background: var(--accent);
+  color: #fff;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 0.79rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: opacity var(--transition-fast);
+}
+
+.ios-btn-confirm:hover {
+  opacity: 0.92;
+}
+
+
+/* =====================================================
+   MODO LIENZO INFINITO (APPLE FREEFORM / GOODNOTES UI)
+   ===================================================== */
+.note-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border-col);
+}
+
+.note-title-row .note-title-input {
+  flex: 1;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.mode-switch-pill {
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg-header);
+  border: 1px solid var(--border-col);
+  border-radius: 999px;
+  padding: 2px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.mode-pill-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.71rem;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.mode-pill-btn svg {
+  width: 12px;
+  height: 12px;
+}
+
+.mode-pill-btn:hover {
+  color: var(--text-main);
+}
+
+.mode-pill-btn.active {
+  background: var(--bg-card);
+  color: var(--text-main);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+}
+
+.freeform-toggle-btn {
+  position: relative;
+}
+
+.freeform-toggle-btn .ink-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.note-body.note-body-canvas {
+  padding: 10px 12px 10px;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.freeform-host {
+  flex: 1;
+  min-height: 220px;
+  width: 100%;
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--border-col);
+  background: rgba(255, 255, 255, 0.28);
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.04);
+}
+
+.theme-dark .freeform-host {
+  background: rgba(0, 0, 0, 0.18);
+  box-shadow: inset 0 1px 5px rgba(0, 0, 0, 0.25);
+}
+
+.freeform-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.freeform-stage.cursor-pan {
+  cursor: grab;
+}
+
+.freeform-stage.cursor-grabbing {
+  cursor: grabbing !important;
+}
+
+.freeform-stage.cursor-eraser {
+  cursor: cell;
+}
+
+.freeform-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+/* Barra superior flotante de controles (Zoom, Deshacer, Fondo, Exportar) */
+.ff-top-bar {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  pointer-events: none;
+  z-index: 15;
+}
+
+.ff-pill-group {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border-col);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+}
+
+.theme-dark .ff-pill-group {
+  background: rgba(24, 26, 31, 0.82);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+
+.ff-icon-btn {
+  width: 26px;
+  height: 26px;
+  border: none;
+  background: transparent;
+  color: var(--text-main);
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.ff-icon-btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+
+.ff-icon-btn:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+
+.ff-icon-btn.danger:hover:not(:disabled) {
+  background: rgba(220, 38, 38, 0.14);
+  color: #DC2626;
+}
+
+.ff-zoom-readout {
+  border: none;
+  background: transparent;
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 0.71rem;
+  font-weight: 700;
+  padding: 0 6px;
+  height: 24px;
+  border-radius: 6px;
+  cursor: pointer;
+  min-width: 42px;
+  text-align: center;
+}
+
+.ff-zoom-readout:hover {
+  background: var(--bg-hover);
+}
+
+/* Dock Flotante Inferior Estilo Apple Freeform */
+.ff-bottom-dock {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border-col);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.06);
+  max-width: calc(100% - 14px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ff-bottom-dock::-webkit-scrollbar {
+  display: none;
+}
+
+.theme-dark .ff-bottom-dock {
+  background: rgba(24, 26, 32, 0.88);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
+}
+
+.ff-dock-tools {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.ff-tool-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  padding: 5px 8px;
+  border-radius: 11px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+  min-width: 44px;
+  transition: all 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ff-tool-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-main);
+  transform: translateY(-1px);
+}
+
+.ff-tool-btn.active {
+  background: var(--accent);
+  color: #FFFFFF;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.16);
+  transform: translateY(-2px);
+}
+
+.ff-tool-label {
+  font-size: 0.61rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1;
+}
+
+.ff-dock-divider {
+  width: 1px;
+  height: 28px;
+  background: var(--border-col);
+  flex-shrink: 0;
+}
+
+/* Botón Disparador de Color y Grosor en el Dock */
+.ff-style-trigger {
+  border: 1px solid var(--border-col);
+  background: var(--bg-card);
+  color: var(--text-main);
+  padding: 5px 9px;
+  border-radius: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all var(--transition-fast);
+}
+
+.ff-style-trigger:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.ff-style-color-ring {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.2);
+  flex-shrink: 0;
+}
+
+.ff-style-size-badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+/* Popover Inspector de Trazo, Opacidad y Paleta de Tinta */
+.ff-inspector-popover {
+  position: absolute;
+  bottom: 66px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 25;
+  width: min(300px, calc(100% - 20px));
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--border-col);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  animation: iosSlideUp 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.theme-dark .ff-inspector-popover {
+  background: rgba(24, 26, 31, 0.95);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+}
+
+.ff-inspector-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ff-inspector-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.ff-inspector-val {
+  color: var(--text-main);
+  font-weight: 700;
+}
+
+.ff-size-row {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.ff-size-dots {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.ff-size-dot-btn {
+  flex: 1;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--border-col);
+  background: var(--bg-card);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.ff-size-dot-btn:hover,
+.ff-size-dot-btn.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.ff-size-dot {
+  border-radius: 50%;
+  background: var(--text-main);
+  display: block;
+}
+
+.ff-slider {
+  width: 100%;
+  accent-color: var(--accent);
+  cursor: pointer;
+  height: 5px;
+}
+
+.ff-segmented {
+  display: flex;
+  background: var(--bg-header);
+  padding: 2px;
+  border-radius: 8px;
+  border: 1px solid var(--border-col);
+}
+
+.ff-seg-btn {
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 0.71rem;
+  font-weight: 600;
+  padding: 5px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.ff-seg-btn.active {
+  background: var(--bg-card);
+  color: var(--text-main);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.ff-color-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 7px;
+  align-items: center;
+}
+
+.ff-color-swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid rgba(0, 0, 0, 0.14);
+  cursor: pointer;
+  transition: transform var(--transition-fast);
+  margin: 0 auto;
+}
+
+.ff-color-swatch:hover {
+  transform: scale(1.14);
+}
+
+.ff-color-swatch.active {
+  transform: scale(1.18);
+  border-color: var(--text-main);
+  box-shadow: 0 0 0 2px var(--bg-note);
+}
+
+.ff-color-custom {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1.5px dashed var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-main);
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  margin: 0 auto;
+}
+
+.ff-color-custom input[type="color"] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+}
+
+/* Miniaturas y Badges de Lienzo Freeform en el Manager */
+.freeform-accent-btn {
+  border-color: rgba(142, 155, 174, 0.26);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.note-card-badges {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.badge-freeform {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.67rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-soft);
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.badge-freeform svg {
+  width: 11px;
+  height: 11px;
+}
+
+.note-card-freeform-thumb {
+  width: 100%;
+  height: 92px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.48);
+  border: 1px solid var(--border-col);
+  margin-bottom: 10px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+}
+
+.theme-dark .note-card-freeform-thumb {
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.freeform-card-thumb-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
